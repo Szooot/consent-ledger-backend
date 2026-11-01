@@ -1,0 +1,21 @@
+# zależności i build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# sekrety
+.env
+.env.*
+!.env.example
+
+# logi i system
+*.log
+npm-debug.log*
+.DS_Store
+
+# edytory
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
