@@ -1,0 +1,129 @@
+generator kysely {
+  provider        = "prisma-kysely"
+  output          = "../src/db/auto-generated"
+  fileName        = "types.ts"
+  enumFileName    = "enums.ts"
+  importExtension = ".js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model consent_ledger_indexer_run {
+  date        DateTime
+  chainId     BigInt
+  runner      String
+  version     Int
+  blockStart  BigInt
+  blockEnd    BigInt
+  eventsCount Int
+
+  @@id([date, chainId, runner, version])
+}
+
+enum consent_ledger_dataset_category {
+  Other
+  Medical
+  Genetic
+  Biometric
+  Financial
+  Location
+  Behavioral
+  Communication
+  Demographic
+  Employment
+  Education
+}
+
+enum consent_ledger_dataset_event_type {
+  Registered
+  Updated
+  Deleted
+}
+
+enum consent_ledger_consent_event_type {
+  Granted
+  Revoked
+}
+
+model consent_ledger_dataset {
+  datasetId          BigInt                         @id
+  owner              String
+  category           consent_ledger_dataset_category
+  cidDigest          String
+  active             Boolean                        @default(true)
+  createdAtBlock     BigInt
+  createdAt          DateTime
+  updatedAtBlock     BigInt
+  updatedAt          DateTime
+  deletedAtBlock     BigInt?
+  deletedAt          DateTime?
+  createdTransaction String
+
+  @@index([owner])
+}
+
+model consent_ledger_dataset_event {
+  blockNumber     BigInt
+  logIndex        Int
+  transactionHash String
+  timestamp       DateTime
+  type            consent_ledger_dataset_event_type
+  datasetId       BigInt
+  owner           String?
+  category        consent_ledger_dataset_category?
+  cidDigest       String?
+
+  @@id([blockNumber, logIndex])
+  @@index([datasetId])
+}
+
+model consent_ledger_consent {
+  consentId      String    @id
+  datasetId      BigInt
+  grantee        String
+  purpose        String
+  expiresAt      DateTime
+  grantedAtBlock BigInt
+  grantedAt      DateTime
+  revokedAtBlock BigInt?
+  revokedAt      DateTime?
+  grantsCount    Int       @default(1)
+
+  @@index([datasetId])
+  @@index([grantee])
+}
+
+model consent_ledger_consent_event {
+  blockNumber     BigInt
+  logIndex        Int
+  transactionHash String
+  timestamp       DateTime
+  type            consent_ledger_consent_event_type
+  consentId       String
+  datasetId       BigInt
+  grantee         String
+  purpose         String
+  expiresAt       DateTime?
+
+  @@id([blockNumber, logIndex])
+  @@index([consentId])
+}
+
+model consent_ledger_usage {
+  blockNumber     BigInt
+  logIndex        Int
+  transactionHash String
+  timestamp       DateTime
+  consentId       String
+  datasetId       BigInt
+  grantee         String
+  purpose         String
+  evidenceHash    String   @unique
+
+  @@id([blockNumber, logIndex])
+  @@index([consentId])
+  @@index([datasetId])
+  @@index([grantee])
+}
