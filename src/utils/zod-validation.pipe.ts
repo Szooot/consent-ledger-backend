@@ -1,8 +1,6 @@
 import { BadRequestException, type PipeTransform } from '@nestjs/common';
 import z from 'zod';
 
-// Validates a request part (e.g. the body) with a zod schema and passes on the parsed
-// value, with zod transforms applied (e.g. decimal strings turned into bigint).
 export class ZodValidationPipe<T extends z.ZodType> implements PipeTransform<
   unknown,
   z.output<T>

@@ -10,8 +10,6 @@ import {
 import z from 'zod';
 import { DATASET_CATEGORIES } from '../indexer/consent-ledger-indexer.constants.js';
 
-// Unsigned integer from the contract (uint64, uint256). JSON numbers lose precision
-// above 2^53, so large values come as decimal strings; small ones may be numbers.
 function uint(max: bigint) {
   return z
     .union([z.string().regex(/^\d+$/, 'Expected a decimal string'), z.int()])
@@ -27,7 +25,6 @@ const address = z
   .refine((value) => isAddress(value), 'Invalid EVM address')
   .transform((value) => value as Address);
 
-// Lowercase, the same form viem returns and the indexer stores.
 const bytes32 = z
   .string()
   .regex(/^0x[0-9a-fA-F]{64}$/, 'Expected 32 bytes as 0x-prefixed hex')

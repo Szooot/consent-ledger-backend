@@ -10,16 +10,10 @@ const hex32 = z
   .transform((value) => value as Hex);
 
 export const KEY_SERVICE_CONFIG_SCHEMA = z.object({
-  // Encrypts the stored dataset keys (AES-256-GCM). In production it belongs in
-  // a KMS, not in an env variable.
   MASTER_KEY: hex32,
-  // Wallet holding LOGGER_ROLE in UsageLog; it calls logUsage and pays its gas.
   LOGGER_PRIVATE_KEY: hex32,
 });
 
-// How long to wait for logUsage to be included in a block.
 export const RECEIPT_TIMEOUT_MS = 120_000;
 
-// Every key release costs the logger wallet gas, so it's limited per signed-in
-// address, on top of the per-IP limit.
 export const RATE_LIMIT_PER_ADDRESS = 10;

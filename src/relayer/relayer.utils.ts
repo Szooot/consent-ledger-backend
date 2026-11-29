@@ -39,19 +39,12 @@ export function createRelayerWalletClient(
   publicClient: ConsentLedgerPublicClient,
 ): RelayerWalletClient {
   return createWalletClient({
-    // Signs locally; the key never leaves the process. The nonce manager counts
-    // nonces in memory, so it doesn't depend on a possibly stale "pending" count
-    // from a load-balanced RPC.
     account: privateKeyToAccount(privateKey, { nonceManager }),
     chain: publicClient.chain,
-    // Same RPC URL and auth token as the public client.
     transport: custom(publicClient),
   });
 }
 
-// A contract revert means the request itself is wrong (bad signature, used nonce,
-// expired deadline...), so it's the client's error, returned with the contract
-// error name. Anything else is a problem with the RPC.
 export function toHttpException(
   error: unknown,
   message: string,

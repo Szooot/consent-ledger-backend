@@ -10,8 +10,6 @@ import { AuthService } from './auth.service.js';
 import { type AuthConfig } from './auth.types.js';
 import { validateAuthConfig } from './auth.utils.js';
 
-// Validated in a provider, like the relayer config: a second
-// ConfigModule.forRoot({ validate }) would replace the indexer's validated values.
 const authConfig: FactoryProvider<AuthConfig> = {
   provide: AUTH_CONFIG,
   useFactory: (configService: ConfigService) => {
@@ -24,16 +22,9 @@ const authConfig: FactoryProvider<AuthConfig> = {
 };
 
 @Module({
-  imports: [
-    // Provides the RPC client (NODE_CLIENT) and the chain id.
-    ConsentLedgerIndexerModule,
-    DbModule,
-    // The secret is passed on every sign/verify call, from the validated config.
-    JwtModule.register({}),
-  ],
+  imports: [ConsentLedgerIndexerModule, DbModule, JwtModule.register({})],
   controllers: [AuthController],
   providers: [authConfig, AuthService, JwtAuthGuard],
-  // Other modules use JwtAuthGuard on their controllers; it needs these two.
   exports: [AUTH_CONFIG, JwtModule, JwtAuthGuard],
 })
 export class AuthModule {}

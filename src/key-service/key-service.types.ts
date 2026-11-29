@@ -16,7 +16,6 @@ export type LoggerWalletClient = WalletClient<
   PrivateKeyAccount
 >;
 
-// A dataset key encrypted with the master key, as stored in `dataset_key`.
 export interface EncryptedKey {
   ciphertext: Buffer;
   iv: Buffer;

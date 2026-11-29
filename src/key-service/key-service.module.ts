@@ -46,13 +46,7 @@ const loggerWalletClient: FactoryProvider<LoggerWalletClient> = {
 };
 
 @Module({
-  imports: [
-    // Provides the RPC client (NODE_CLIENT) and the validated contract addresses.
-    ConsentLedgerIndexerModule,
-    DbModule,
-    // JwtAuthGuard and what it needs.
-    AuthModule,
-  ],
+  imports: [ConsentLedgerIndexerModule, DbModule, AuthModule],
   controllers: [KeyServiceController],
   providers: [keyServiceConfig, loggerWalletClient, KeyService],
 })

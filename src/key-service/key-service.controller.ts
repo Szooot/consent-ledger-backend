@@ -35,8 +35,6 @@ import {
 } from './key-service.schemas.js';
 import { KeyService } from './key-service.service.js';
 
-// JwtAuthGuard runs first and sets `user`, so the "signer" limit can count requests
-// per signed-in address. The "ip" limit keeps its default.
 @ApiTags('Key service')
 @ApiBearerAuth()
 @ApiBadRequestResponse({ description: 'Invalid body.' })

@@ -6,7 +6,6 @@ const uint256 = z
   .transform((value) => BigInt(value))
   .refine((value) => value >= 0n && value <= maxUint256, 'Out of range');
 
-// Lowercase, the same form viem returns and the indexer stores.
 const bytes32 = z
   .string()
   .regex(/^0x[0-9a-fA-F]{64}$/, 'Expected 32 bytes as 0x-prefixed hex')
@@ -14,7 +13,6 @@ const bytes32 = z
 
 export const storeKeyRequestSchema = z.object({
   datasetId: uint256,
-  // Raw AES-256 key of the dataset file: 32 bytes.
   key: bytes32,
 });
 

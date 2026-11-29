@@ -17,7 +17,6 @@ import {
 } from './key-service.types.js';
 
 const ALGORITHM = 'aes-256-gcm';
-// 96-bit IV, the size GCM is designed for. A fresh random one for every encryption.
 const IV_LENGTH = 12;
 
 export function validateKeyServiceConfig(
@@ -45,8 +44,6 @@ export function createLoggerWalletClient(
   });
 }
 
-// The dataset id is bound to the ciphertext as additional authenticated data, so
-// a ciphertext copied to another dataset's row fails to decrypt.
 function datasetAad(datasetId: bigint): Buffer {
   return Buffer.from(`dataset:${datasetId}`);
 }
@@ -68,7 +65,6 @@ export function encryptDatasetKey(
   return { ciphertext, iv, authTag: cipher.getAuthTag() };
 }
 
-// Throws if the master key is wrong or the stored data was changed.
 export function decryptDatasetKey(
   masterKey: Hex,
   datasetId: bigint,

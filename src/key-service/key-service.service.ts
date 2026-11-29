@@ -50,13 +50,9 @@ import { decryptDatasetKey, encryptDatasetKey } from './key-service.utils.js';
 
 const LOGGER_ROLE = keccak256(stringToBytes('LOGGER_ROLE'));
 
-// Holds the AES keys of datasets and releases one only while the chain says the
-// consent is valid, always leaving a trace in UsageLog first.
 @Injectable()
 export class KeyService implements OnApplicationBootstrap {
   private readonly logger = new Logger(KeyService.name);
-  // Same idea as in the relayer: one logUsage transaction sent at a time, so two
-  // sends never race for the logger wallet's nonce.
   private sendQueue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -88,7 +84,6 @@ export class KeyService implements OnApplicationBootstrap {
 
     const encrypted = encryptDatasetKey(this.config.MASTER_KEY, datasetId, key);
 
-    // A new key (after a file update) replaces the old one.
     await this.queryBuilder
       .insertInto('dataset_key')
       .values({ datasetId: datasetId.toString(), ...encrypted })
@@ -106,7 +101,6 @@ export class KeyService implements OnApplicationBootstrap {
     grantee: Address,
     { datasetId, purpose }: AccessRequest,
   ): Promise<AccessResult> {
-    // 1. The decision comes from the contract, never from the indexer's tables.
     const hasConsent = await this.call(() =>
       this.publicClient.readContract({
         address: this.consentManagerAddress(),
@@ -121,11 +115,8 @@ export class KeyService implements OnApplicationBootstrap {
       );
     }
 
-    // 2. The key must exist and decrypt before anything is logged on-chain, so a
-    // usage is never recorded for a key that can't be released.
     const key = await this.loadKey(datasetId);
 
-    // 3. The request gets an id; its hash is the evidence recorded on-chain.
     const requestId = randomUUID();
     const evidenceHash = keccak256(stringToBytes(requestId));
     await this.queryBuilder
@@ -139,8 +130,6 @@ export class KeyService implements OnApplicationBootstrap {
       })
       .execute();
 
-    // 4. UsageLog.logUsage checks the consent again on-chain, so a consent revoked
-    // in the meantime still blocks the release.
     const txHash = await this.logUsage(requestId, {
       datasetId,
       grantee,
@@ -148,7 +137,6 @@ export class KeyService implements OnApplicationBootstrap {
       evidenceHash,
     });
 
-    // 5. Only now, with the usage on record, the key is returned.
     await this.queryBuilder
       .updateTable('access_request')
       .set({ status: 'Released', completedAt: new Date() })
@@ -182,8 +170,6 @@ export class KeyService implements OnApplicationBootstrap {
       throw this.toHttpException(error, 'Failed to log the usage');
     }
 
-    // Saved right away: from now on the transaction may land on-chain even if
-    // waiting for it fails.
     await this.queryBuilder
       .updateTable('access_request')
       .set({ txHash: hash })
@@ -198,8 +184,6 @@ export class KeyService implements OnApplicationBootstrap {
         timeout: RECEIPT_TIMEOUT_MS,
       }));
     } catch (error) {
-      // The request stays Pending: the usage may still be recorded, but the key
-      // isn't released without a confirmed trace.
       if (error instanceof WaitForTransactionReceiptTimeoutError) {
         throw new GatewayTimeoutException({
           message: 'Usage log sent but not included in a block yet',
@@ -293,7 +277,6 @@ export class KeyService implements OnApplicationBootstrap {
         'No valid consent for this dataset and purpose',
       );
     }
-    // Any other revert (e.g. the logger lost LOGGER_ROLE) is our misconfiguration.
     if (revertName !== undefined) {
       return new InternalServerErrorException({ message, error: revertName });
     }
@@ -303,7 +286,6 @@ export class KeyService implements OnApplicationBootstrap {
     return new BadGatewayException({ message });
   }
 
-  // Every release would fail without the role, so it's better to see it at startup.
   private async checkLoggerRole() {
     const address = this.loggerClient.account.address;
 
@@ -348,7 +330,6 @@ export class KeyService implements OnApplicationBootstrap {
   }
 }
 
-// Name of the contract error, e.g. "NoValidConsent", if the call reverted.
 function getRevertName(error: unknown): string | undefined {
   if (!(error instanceof BaseError)) return undefined;
 

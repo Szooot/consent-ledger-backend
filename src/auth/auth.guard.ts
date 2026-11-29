@@ -15,8 +15,6 @@ import {
   type AuthUser,
 } from './auth.types.js';
 
-// Lets a request through only with a valid "Authorization: Bearer <token>" header,
-// and puts the signed-in address on the request as `user`.
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
@@ -53,7 +51,6 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-// The signed-in address, set by JwtAuthGuard.
 export const CurrentAddress = createParamDecorator(
   (_data: unknown, context: ExecutionContext) => {
     const user = context.switchToHttp().getRequest().user as AuthUser;

@@ -20,8 +20,6 @@ import {
   type LoginResult,
 } from './auth.types.js';
 
-// Sign-In with Ethereum (EIP-4361): the wallet signs a message with a one-time nonce,
-// and the backend exchanges a valid signature for a short-lived access token (JWT).
 @Injectable()
 export class AuthService {
   constructor(
@@ -36,7 +34,6 @@ export class AuthService {
   async createNonce(): Promise<{ nonce: string }> {
     const nonce = generateSiweNonce();
 
-    // Expired nonces are removed on the way, so the table stays small.
     await this.queryBuilder
       .deleteFrom('auth_nonce')
       .where('expiresAt', '<', new Date())
@@ -52,8 +49,6 @@ export class AuthService {
   async login({ message, signature }: LoginRequest): Promise<LoginResult> {
     const fields = this.parseMessage(message);
 
-    // Deleted before the signature check, so each nonce works at most once, even
-    // when the same signed message is sent twice at the same time.
     const usedNonce = await this.queryBuilder
       .deleteFrom('auth_nonce')
       .where('nonce', '=', fields.nonce)
@@ -71,8 +66,6 @@ export class AuthService {
       throw new UnauthorizedException(`Message must be for chain ${chainId}`);
     }
 
-    // Checks the domain, the nonce, the expiration time and the signature. Smart
-    // contract wallets are supported too (ERC-1271 / ERC-6492), hence the RPC client.
     const valid = await this.publicClient.verifySiweMessage({
       message,
       signature,

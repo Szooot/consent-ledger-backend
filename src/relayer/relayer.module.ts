@@ -26,9 +26,6 @@ import {
   validateRelayerConfig,
 } from './relayer.utils.js';
 
-// Validated here rather than with a second ConfigModule.forRoot({ validate }):
-// validated values are kept in one place shared by all forRoot calls, so a second
-// one would replace the indexer's (e.g. its bigint block numbers).
 const relayerConfig: FactoryProvider<RelayerConfig> = {
   provide: RELAYER_CONFIG,
   useFactory: (configService: ConfigService) => {
@@ -51,8 +48,6 @@ const relayerWalletClient: FactoryProvider<RelayerWalletClient> = {
   inject: [RELAYER_CONFIG, NODE_CLIENT],
 };
 
-// Rate limit key for the signer: the owner on /relay/register, the dataset id on the
-// other endpoints. Guards run before validation, so the body is still raw here.
 function getSignerTracker(req: Record<string, any>): string {
   const body = (req.body ?? {}) as Record<string, unknown>;
 
@@ -71,7 +66,6 @@ function getSignerTracker(req: Record<string, any>): string {
 
 @Module({
   imports: [
-    // Provides the RPC client (NODE_CLIENT) and the validated contract addresses.
     ConsentLedgerIndexerModule,
     DbModule,
     ThrottlerModule.forRoot({

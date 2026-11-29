@@ -30,7 +30,6 @@ async function bootstrap() {
   app.enableShutdownHooks();
   app.enableCors();
 
-  // API docs at /docs (UI) and /docs-json (OpenAPI document).
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Consent Ledger API')
     .setDescription(

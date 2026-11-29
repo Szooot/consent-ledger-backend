@@ -162,9 +162,6 @@ export class DatasetRegistryIndexerRunner extends AbstractConsentLedgerIndexerRu
             })
             .where('datasetId', '=', datasetId)
             .execute();
-          // Crypto-shredding: once the key is gone, nobody who hasn't received it
-          // yet can decrypt the file on IPFS. Same transaction, so the key goes
-          // exactly when the deletion is indexed.
           await tx
             .deleteFrom('dataset_key')
             .where('datasetId', '=', datasetId)
