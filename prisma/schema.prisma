@@ -127,3 +127,11 @@ model consent_ledger_usage {
   @@index([datasetId])
   @@index([grantee])
 }
+
+// Readable purpose texts sent to POST /relay/grant. Contracts store only keccak256(text).
+// Written by the relayer, so a runner version change never wipes it.
+model consent_purpose {
+  purpose   String   @id
+  text      String
+  createdAt DateTime @default(now())
+}

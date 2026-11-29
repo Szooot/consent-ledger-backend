@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ConsentLedgerIndexerModule } from './indexer/index.js';
 import { DbModule } from './db/db.module.js';
+import { RelayerModule } from './relayer/index.js';
 
 @Module({
   imports: [
@@ -10,6 +11,7 @@ import { DbModule } from './db/db.module.js';
     ScheduleModule.forRoot(),
     DbModule,
     ConsentLedgerIndexerModule,
+    RelayerModule,
   ],
   controllers: [],
   providers: [],

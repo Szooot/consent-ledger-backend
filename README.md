@@ -26,9 +26,9 @@ Each request goes through the same steps:
 4. **Waiting for the receipt** and checking that it succeeded.
 5. **Response** with `txHash` and the result: `datasetId` from the `DatasetRegistered` event, or `consentId` computed from `datasetId`, `grantee` and `purpose`.
 
-On `/relay/grant` the backend also stores the readable purpose text, after checking that `keccak256(purposeText) == purpose`.
+On `/relay/grant` the backend also stores the readable purpose text in `consent_purpose`, after checking that `keccak256(purposeText) == purpose`.
 
-Since the relayer pays for every valid signature, requests are rate limited per address and per IP.
+Since the relayer pays for every valid signature, requests are rate limited per IP and per signer: the `owner` on `/relay/register`, the `datasetId` on the other endpoints, since only the dataset owner can sign for it.
 
 ## Key service
 
