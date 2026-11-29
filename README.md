@@ -50,6 +50,22 @@ A key is never released without an on-chain trace. Each request ends as `Release
 
 **Deleting a dataset.** When the indexer sees `DatasetDeleted`, it deletes the stored key in the same transaction (crypto-shredding), which makes the file on IPFS unreadable for anyone who doesn't have the key yet. Revoking a single consent doesn't delete the key, because other companies may still hold valid consents for the same dataset; it only stops releases to that company.
 
+## Companies
+
+Data owners stay pseudonymous: they are only a wallet address, with no profile, name or email. Companies are the opposite, because an owner has to know who they grant consent to. A company signs in with its wallet and creates a public profile (`PUT /companies/me { name, description, domain }`). Owners pick a company from `GET /companies`, and the frontend puts its address as `grantee` in the signed consent. The contracts don't know about roles: an address is a company because it has a profile. Key release still depends only on `hasValidConsent`.
+
+A profile is listed only once verified, in one of two ways:
+
+- **DNS.** The company adds a TXT record to its domain, and `POST /companies/me/verify` checks it. Only whoever controls the domain can link it to a wallet:
+
+  | Name | Type | Value |
+  |---|---|---|
+  | `_consent-ledger.example.com` | `TXT` | `consent-ledger-address=0x...` |
+
+- **Admin.** An address listed in `ADMIN_ADDRESSES` verifies the company manually (`POST /companies/:address/verification`), e.g. after checking it outside the app.
+
+Changing the name or the domain resets verification, so a verified company can't later pose as another one.
+
 ## Indexer
 
 Contracts keep state in mappings, which can't be searched or listed. The indexer reads events from the three contracts and builds queryable tables in Postgres. They're a read copy for the frontend; the chain stays the source of truth.

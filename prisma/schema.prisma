@@ -176,3 +176,25 @@ model access_request {
   @@index([datasetId])
   @@index([grantee])
 }
+
+enum company_verification_method {
+  Dns
+  Admin
+}
+
+// Public profiles of companies that data owners can grant consents to. Data owners
+// have no profile and stay pseudonymous (a wallet address only). Verification:
+// a DNS TXT record "_consent-ledger.<domain>" = "consent-ledger-address=<address>",
+// or an admin from ADMIN_ADDRESSES. Changing the name or domain resets it.
+model company {
+  address            String                       @id
+  name               String
+  description        String?
+  domain             String?
+  verifiedAt         DateTime?
+  verificationMethod company_verification_method?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @default(now())
+
+  @@index([domain])
+}
