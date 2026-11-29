@@ -4,7 +4,7 @@ Backend for a registry of consents to use data for training AI models. A data ow
 
 The contracts and their documentation live in a separate repository: [Szooot/consent-ledger](https://github.com/Szooot/consent-ledger). This repository holds the services that run alongside them: the relayer, the key service and the indexer.
 
-One NestJS codebase runs as two processes: the API (`main.ts`: relayer, key service, read endpoints) and the indexer (`indexer.ts`). Restarting the API doesn't stop indexing, and the indexer never holds private keys.
+Everything runs in one NestJS application (`main.ts`). The indexer runs inside it on a schedule (`@nestjs/schedule`) and holds no private keys.
 
 ## Relayer
 
@@ -50,24 +50,41 @@ A key is never released without an on-chain trace.
 
 ## Indexer
 
-Contracts keep state in mappings, which can't be searched. The indexer reads events from the three contracts and builds queryable tables in Postgres. They're a read copy for the frontend; the chain stays the source of truth.
+Contracts keep state in mappings, which can't be searched or listed. The indexer reads events from the three contracts and builds queryable tables in Postgres. They're a read copy for the frontend; the chain stays the source of truth.
 
-Every `INDEXER_INTERVAL_MS` (12 s by default), the indexer:
+Each contract has its own runner: `DatasetRegistryIndexerRunner`, `ConsentManagerIndexerRunner` and `UsageLogIndexerRunner`. They share the logic of `AbstractConsentLedgerIndexerRunner` and track their progress separately. Once at startup and then every minute, each runner:
 
-1. Takes the current block minus `INDEXER_CONFIRMATIONS` as the safe head, so it never has to handle reorgs.
-2. Starts from the last checkpoint + 1, or from `START_BLOCK` (the deployment block) on the first run.
-3. Fetches logs in batches of `INDEXER_BATCH_SIZE` blocks, shrinking the batch on RPC errors.
-4. Decodes the events and applies them together with the new checkpoint in one database transaction, so a crash never loses or duplicates data. A unique `(tx_hash, log_index)` key makes reprocessing harmless.
+1. **Finds where to continue.** The last row in `consent_ledger_indexer_run` for its name, version and chain id gives `blockEnd + 1`. Without such a row it starts from `CONSENT_LEDGER_ORIGIN_BLOCK`.
+2. **Stops at the `finalized` block**, which a reorg can't remove, so reorgs never have to be handled. `FINALIZED_HEIGHT_MAX_DIFFERENCE` lets it get closer to the chain head, at the risk of indexing blocks that a reorg later drops.
+3. **Fetches logs** of its events in ranges of `CONSENT_LEDGER_BATCH_BLOCK_SIZE` blocks, sorts them by block, transaction and log index, and adds block timestamps. If the RPC request times out, it retries the same range with half the size.
+4. **Saves the range in one database transaction**: the changes and a new `consent_ledger_indexer_run` row. Either the whole range is saved and the progress moves, or nothing is saved. It then continues with the next range until it reaches the finalized block.
+
+A failed run is retried after 60 seconds, and a run never starts while the previous one is still going. Bumping a runner's version (`getVersion`) makes it find no matching run, so it wipes its tables and indexes everything again from the origin block.
 
 | Event | State change |
 |---|---|
-| `DatasetRegistered` | insert into `datasets` |
-| `DatasetUpdated` | update `cid_digest` |
-| `DatasetDeleted` | `active = false`, delete the stored key |
-| `ConsentGranted` | upsert into `consents`, clearing `revoked_at` |
-| `ConsentRevoked` | set `revoked_at` |
-| `DataUsed` | insert into `usages` |
+| `DatasetRegistered` | insert into `consent_ledger_dataset` |
+| `DatasetUpdated` | update `cidDigest` |
+| `DatasetDeleted` | `active = false`, set `deletedAt` |
+| `ConsentGranted` | upsert into `consent_ledger_consent`: new expiry, revocation cleared, `grantsCount + 1` |
+| `ConsentRevoked` | set `revokedAt` |
+| `DataUsed` | insert into `consent_ledger_usage` |
 
-Every event is also kept raw in `events` for audits. Expiry emits no event, so a consent's status (valid, expired, revoked, dataset deleted) is computed at read time.
+Dataset and consent events are also kept one by one in `consent_ledger_dataset_event` and `consent_ledger_consent_event`, so the full history is available for audits. Consents and usages carry `consentId = keccak256(abi.encode(datasetId, grantee, purpose))`, the same id the contract computes. An expiry beyond the range of a JavaScript date (e.g. `type(uint64).max` for "never") is stored as `infinity`. Expiry emits no event, so a consent's status (valid, expired, revoked, dataset deleted) is computed at read time.
 
-The tables are served by read endpoints: `GET /datasets`, `GET /datasets/:id`, `GET /consents`, `GET /datasets/:id/usages` and `GET /usages`.
+Since the runners are independent, their tables can be a few blocks apart for a moment: a consent may show up before the dataset it refers to.
+
+The tables will be served by read endpoints: `GET /datasets`, `GET /datasets/:id`, `GET /consents`, `GET /datasets/:id/usages` and `GET /usages`.
+
+## Running locally
+
+```bash
+cp .env.example .env
+docker compose up -d          # Postgres on localhost:8099
+npm install
+npm run migration:deploy      # creates the tables
+npm run migration:generate    # generates Kysely types into src/db/auto-generated
+npm run start:dev
+```
+
+Every variable is described in `.env.example`. The Sepolia contract addresses and the deployment block come from [`deployments/sepolia/addresses.json`](https://github.com/Szooot/consent-ledger/blob/main/deployments/sepolia/addresses.json) in the contracts repository.
