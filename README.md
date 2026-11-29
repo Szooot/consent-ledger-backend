@@ -32,21 +32,23 @@ Since the relayer pays for every valid signature, requests are rate limited per 
 
 ## Key service
 
-Files on IPFS are encrypted with AES keys, and this service is the only place a key can be obtained: only with a valid consent and always with an entry in `UsageLog`. Keys are stored encrypted with `MASTER_KEY`. Clients and companies sign in with their wallet (a SIWE-style signed message exchanged for a JWT), so the service knows who is asking.
+Files on IPFS are encrypted with AES keys, and this service is the only place a key can be obtained: only with a valid consent and always with an entry in `UsageLog`. Keys are stored encrypted with `MASTER_KEY` (AES-256-GCM, with the dataset id bound to each ciphertext).
+
+**Signing in.** Clients and companies sign in with their wallet using Sign-In with Ethereum (EIP-4361), so the service knows who is asking. `GET /auth/nonce` returns a one-time nonce; the wallet signs a SIWE message containing it, and `POST /auth/login { message, signature }` checks the signature, the domain (`AUTH_DOMAIN`) and the chain, uses up the nonce and returns a JWT valid for one hour. `POST /keys` and `POST /access` require it as `Authorization: Bearer <token>`.
 
 **Storing a key: `POST /keys { datasetId, key }`.** After registering a dataset, the client sends its AES key. The backend checks on-chain that the signed-in address owns the dataset and that the dataset is active, then stores the key encrypted. After a file update, a new key replaces the old one.
 
 **Company access: `POST /access { datasetId, purpose }`.**
 
 1. Check `hasValidConsent(datasetId, company, purpose)` on-chain. If `false`, deny. The decision is always based on the contract, never on the indexer's tables.
-2. Check that a key for the dataset exists.
-3. Save the request with a UUID and compute `evidenceHash = keccak256(UUID)`.
+2. Check that a key for the dataset exists and decrypts, so a usage is never logged for a key that can't be released.
+3. Save the request in `access_request` with a UUID and compute `evidenceHash = keccak256(UUID)`.
 4. Call `UsageLog.logUsage(...)` from the `LOGGER_PRIVATE_KEY` wallet (which holds `LOGGER_ROLE`) and wait for the receipt. The contract checks the consent again, so a consent revoked in the meantime blocks the release.
-5. Only then return the key. The company fetches the file from IPFS and decrypts it locally.
+5. Only then return the key, with `requestId`, `evidenceHash` and `txHash`. The company fetches the file from IPFS and decrypts it locally.
 
-A key is never released without an on-chain trace.
+A key is never released without an on-chain trace. Each request ends as `Released` or `Failed`; if the receipt doesn't arrive in time, it stays `Pending` with its `txHash` and no key is returned. Releases are rate limited per signed-in address, because each one costs the logger wallet gas.
 
-**Deleting a dataset.** When the indexer sees `DatasetDeleted`, it deletes the stored key (crypto-shredding), which makes the file on IPFS unreadable for anyone who doesn't have the key yet. Revoking a single consent doesn't delete the key, because other companies may still hold valid consents for the same dataset; it only stops releases to that company.
+**Deleting a dataset.** When the indexer sees `DatasetDeleted`, it deletes the stored key in the same transaction (crypto-shredding), which makes the file on IPFS unreadable for anyone who doesn't have the key yet. Revoking a single consent doesn't delete the key, because other companies may still hold valid consents for the same dataset; it only stops releases to that company.
 
 ## Indexer
 
@@ -65,7 +67,7 @@ A failed run is retried after 60 seconds, and a run never starts while the previ
 |---|---|
 | `DatasetRegistered` | insert into `consent_ledger_dataset` |
 | `DatasetUpdated` | update `cidDigest` |
-| `DatasetDeleted` | `active = false`, set `deletedAt` |
+| `DatasetDeleted` | `active = false`, set `deletedAt`, delete the key from `dataset_key` |
 | `ConsentGranted` | upsert into `consent_ledger_consent`: new expiry, revocation cleared, `grantsCount + 1` |
 | `ConsentRevoked` | set `revokedAt` |
 | `DataUsed` | insert into `consent_ledger_usage` |

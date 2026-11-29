@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { AuthModule } from './auth/index.js';
 import { ConsentLedgerIndexerModule } from './indexer/index.js';
 import { DbModule } from './db/db.module.js';
+import { KeyServiceModule } from './key-service/index.js';
 import { RelayerModule } from './relayer/index.js';
 
 @Module({
@@ -12,6 +14,8 @@ import { RelayerModule } from './relayer/index.js';
     DbModule,
     ConsentLedgerIndexerModule,
     RelayerModule,
+    AuthModule,
+    KeyServiceModule,
   ],
   controllers: [],
   providers: [],

@@ -135,3 +135,44 @@ model consent_purpose {
   text      String
   createdAt DateTime @default(now())
 }
+
+// One-time nonces for wallet sign-in (SIWE). A nonce is deleted when used.
+model auth_nonce {
+  nonce     String   @id
+  expiresAt DateTime
+}
+
+// AES keys of datasets, encrypted with MASTER_KEY (AES-256-GCM). The indexer
+// deletes a key on DatasetDeleted (crypto-shredding); a runner version change
+// never touches this table.
+model dataset_key {
+  datasetId  BigInt   @id
+  ciphertext Bytes
+  iv         Bytes
+  authTag    Bytes
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now())
+}
+
+enum access_request_status {
+  Pending
+  Released
+  Failed
+}
+
+// Every request for a key, kept for audits. evidenceHash = keccak256(id) is what
+// UsageLog.logUsage records on-chain.
+model access_request {
+  id           String                @id
+  datasetId    BigInt
+  grantee      String
+  purpose      String
+  evidenceHash String                @unique
+  status       access_request_status @default(Pending)
+  txHash       String?
+  createdAt    DateTime              @default(now())
+  completedAt  DateTime?
+
+  @@index([datasetId])
+  @@index([grantee])
+}
