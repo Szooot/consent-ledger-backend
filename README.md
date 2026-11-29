@@ -89,4 +89,6 @@ npm run migration:generate    # generates Kysely types into src/db/auto-generate
 npm run start:dev
 ```
 
+API docs (Swagger UI) are served at `http://localhost:3000/docs`, and the OpenAPI document at `/docs-json`.
+
 Every variable is described in `.env.example`. The Sepolia contract addresses and the deployment block come from [`deployments/sepolia/addresses.json`](https://github.com/Szooot/consent-ledger/blob/main/deployments/sepolia/addresses.json) in the contracts repository.
