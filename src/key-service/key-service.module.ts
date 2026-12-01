@@ -1,5 +1,5 @@
 import { type FactoryProvider, Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthModule } from '../auth/index.js';
 import { DbModule } from '../db/db.module.js';
 import {
@@ -46,7 +46,7 @@ const loggerWalletClient: FactoryProvider<LoggerWalletClient> = {
 };
 
 @Module({
-  imports: [ConsentLedgerIndexerModule, DbModule, AuthModule],
+  imports: [ConfigModule, ConsentLedgerIndexerModule, DbModule, AuthModule],
   controllers: [KeyServiceController],
   providers: [keyServiceConfig, loggerWalletClient, KeyService],
 })

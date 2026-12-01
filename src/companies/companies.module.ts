@@ -1,5 +1,5 @@
 import { type FactoryProvider, Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthModule } from '../auth/index.js';
 import { DbModule } from '../db/db.module.js';
 import {
@@ -23,7 +23,7 @@ const companiesConfig: FactoryProvider<CompaniesConfig> = {
 };
 
 @Module({
-  imports: [DbModule, AuthModule],
+  imports: [ConfigModule, DbModule, AuthModule],
   controllers: [CompaniesController],
   providers: [companiesConfig, CompaniesService],
 })

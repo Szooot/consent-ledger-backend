@@ -6,6 +6,7 @@ import { CompaniesModule } from './companies/index.js';
 import { ConsentLedgerIndexerModule } from './indexer/index.js';
 import { DbModule } from './db/db.module.js';
 import { KeyServiceModule } from './key-service/index.js';
+import { ReadApiModule } from './read-api/index.js';
 import { RelayerModule } from './relayer/index.js';
 
 @Module({
@@ -18,6 +19,7 @@ import { RelayerModule } from './relayer/index.js';
     AuthModule,
     KeyServiceModule,
     CompaniesModule,
+    ReadApiModule,
   ],
   controllers: [],
   providers: [],

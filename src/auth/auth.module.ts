@@ -1,5 +1,5 @@
 import { type FactoryProvider, Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { DbModule } from '../db/db.module.js';
 import { ConsentLedgerIndexerModule } from '../indexer/index.js';
@@ -22,7 +22,12 @@ const authConfig: FactoryProvider<AuthConfig> = {
 };
 
 @Module({
-  imports: [ConsentLedgerIndexerModule, DbModule, JwtModule.register({})],
+  imports: [
+    ConfigModule,
+    ConsentLedgerIndexerModule,
+    DbModule,
+    JwtModule.register({}),
+  ],
   controllers: [AuthController],
   providers: [authConfig, AuthService, JwtAuthGuard],
   exports: [AUTH_CONFIG, JwtModule, JwtAuthGuard],
