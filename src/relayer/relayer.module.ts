@@ -1,5 +1,5 @@
 import { type FactoryProvider, Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { DbModule } from '../db/db.module.js';
 import {
@@ -66,6 +66,7 @@ function getSignerTracker(req: Record<string, any>): string {
 
 @Module({
   imports: [
+    ConfigModule,
     ConsentLedgerIndexerModule,
     DbModule,
     ThrottlerModule.forRoot({

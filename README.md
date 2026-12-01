@@ -92,7 +92,21 @@ Dataset and consent events are also kept one by one in `consent_ledger_dataset_e
 
 Since the runners are independent, their tables can be a few blocks apart for a moment: a consent may show up before the dataset it refers to.
 
-The tables will be served by read endpoints: `GET /datasets`, `GET /datasets/:id`, `GET /consents`, `GET /datasets/:id/usages` and `GET /usages`.
+## Read API
+
+Public `GET` endpoints serve the indexer's tables to the frontend. They need no sign-in, since the same data is public on-chain. Lists take `limit` (up to 100) and `offset` and return `{ items, total, limit, offset }`.
+
+| Endpoint | Filters | Returns |
+|---|---|---|
+| `GET /datasets` | `owner`, `category`, `active` | datasets, newest first, with `hasKey` (whether the key service holds the key) |
+| `GET /datasets/:id` | | the dataset with its `history` of on-chain events |
+| `GET /datasets/:id/usages` | | recorded uses of the dataset |
+| `GET /consents` | `datasetId`, `owner`, `grantee`, `purpose`, `status` | consents with the readable `purposeText` and the grantee's `company` |
+| `GET /consents/:consentId` | | the consent with its grant/revoke `history` and `usagesCount` |
+| `GET /usages` | `datasetId`, `owner`, `grantee`, `consentId` | recorded uses, newest first |
+| `GET /status/indexer` | | the last indexed block of each runner |
+
+A consent's `status` (`Valid`, `Expired`, `Revoked`, `DatasetDeleted`) is computed at read time, and `expiresAt: null` means it never expires. The tables follow the chain only up to the finalized block, so a fresh transaction shows up after roughly 13 minutes; `GET /status/indexer` shows how far indexing has got.
 
 ## Running locally
 
