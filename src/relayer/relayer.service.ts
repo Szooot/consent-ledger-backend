@@ -24,6 +24,7 @@ import {
   type ConsentLedgerPublicClient,
   NODE_CLIENT,
 } from '../indexer/index.js';
+import { enqueueForWallet } from '../utils/wallet-queue.js';
 import {
   RECEIPT_TIMEOUT_MS,
   RELAYER_WALLET_CLIENT,
@@ -46,7 +47,6 @@ import { toHttpException } from './relayer.utils.js';
 @Injectable()
 export class RelayerService implements OnModuleInit {
   private readonly logger = new Logger(RelayerService.name);
-  private sendQueue: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly configService: ConfigService<ConsentLedgerConfig, true>,
@@ -208,7 +208,7 @@ export class RelayerService implements OnModuleInit {
   ): Promise<TransactionReceipt> {
     let hash: Hex;
     try {
-      hash = await this.enqueue(send);
+      hash = await enqueueForWallet(this.walletClient.account.address, send);
     } catch (error) {
       throw toHttpException(error, 'Failed to send the transaction');
     }
@@ -241,12 +241,6 @@ export class RelayerService implements OnModuleInit {
     }
 
     return receipt;
-  }
-
-  private enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const result = this.sendQueue.then(task);
-    this.sendQueue = result.catch(() => undefined);
-    return result;
   }
 
   private toResult(receipt: TransactionReceipt): RelayResult {

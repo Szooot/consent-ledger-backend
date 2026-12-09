@@ -31,6 +31,7 @@ import {
   type ConsentLedgerPublicClient,
   NODE_CLIENT,
 } from '../indexer/index.js';
+import { enqueueForWallet } from '../utils/wallet-queue.js';
 import {
   KEY_SERVICE_CONFIG,
   LOGGER_WALLET_CLIENT,
@@ -53,7 +54,6 @@ const LOGGER_ROLE = keccak256(stringToBytes('LOGGER_ROLE'));
 @Injectable()
 export class KeyService implements OnApplicationBootstrap {
   private readonly logger = new Logger(KeyService.name);
-  private sendQueue: Promise<unknown> = Promise.resolve();
 
   constructor(
     @Inject(KEY_SERVICE_CONFIG) private readonly config: KeyServiceConfig,
@@ -164,7 +164,9 @@ export class KeyService implements OnApplicationBootstrap {
         functionName: 'logUsage',
         args: [args.datasetId, args.grantee, args.purpose, args.evidenceHash],
       });
-      hash = await this.enqueue(() => this.loggerClient.writeContract(request));
+      hash = await enqueueForWallet(this.loggerClient.account.address, () =>
+        this.loggerClient.writeContract(request),
+      );
     } catch (error) {
       await this.markFailed(requestId);
       throw this.toHttpException(error, 'Failed to log the usage');
@@ -253,12 +255,6 @@ export class KeyService implements OnApplicationBootstrap {
     } catch (error) {
       throw this.toHttpException(error, 'Failed to read the contract');
     }
-  }
-
-  private enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const result = this.sendQueue.then(task);
-    this.sendQueue = result.catch(() => undefined);
-    return result;
   }
 
   private async markFailed(requestId: string) {
