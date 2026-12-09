@@ -25,10 +25,19 @@ function exitOnFatalError(reason: string) {
 process.on('uncaughtException', exitOnFatalError('Uncaught exception'));
 process.on('unhandledRejection', exitOnFatalError('Unhandled rejection'));
 
+function corsOrigins(): string[] | true {
+  const origins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter((origin) => origin !== '');
+
+  return origins.length > 0 ? origins : true;
+}
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger: logger });
   app.enableShutdownHooks();
-  app.enableCors();
+  app.enableCors({ origin: corsOrigins() });
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Consent Ledger API')

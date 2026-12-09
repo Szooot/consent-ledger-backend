@@ -36,6 +36,8 @@ Files on IPFS are encrypted with AES keys, and this service is the only place a 
 
 **Signing in.** Clients and companies sign in with their wallet using Sign-In with Ethereum (EIP-4361), so the service knows who is asking. `GET /auth/nonce` returns a one-time nonce; the wallet signs a SIWE message containing it, and `POST /auth/login { message, signature }` checks the signature, the domain (`AUTH_DOMAIN`) and the chain, uses up the nonce and returns a JWT valid for one hour. `POST /keys` and `POST /access` require it as `Authorization: Bearer <token>`.
 
+`AUTH_DOMAIN` must equal the host the frontend runs on, port included, because the wallet puts `window.location.host` into the SIWE message: `localhost:3001` locally, and the frontend's own domain (e.g. `consent-ledger.vercel.app`) in production. With any other value every login fails, and with it `/keys`, `/access` and `/companies/me`. Set `CORS_ORIGINS` to the frontend's origin (e.g. `https://consent-ledger.vercel.app`, comma-separated for several); without it, every origin is allowed, which is fine only locally.
+
 **Storing a key: `POST /keys { datasetId, key }`.** After registering a dataset, the client sends its AES key. The backend checks on-chain that the signed-in address owns the dataset and that the dataset is active, then stores the key encrypted. After a file update, a new key replaces the old one.
 
 **Company access: `POST /access { datasetId, purpose }`.**
