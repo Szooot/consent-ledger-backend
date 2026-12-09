@@ -126,3 +126,60 @@ API docs (Swagger UI) are served at `http://localhost:3000/docs`, and the OpenAP
 `CONSENT_LEDGER_RPC_URL` must be a dedicated endpoint (Alchemy, Infura or similar). Public load-balanced endpoints such as publicnode route consecutive calls to different nodes, which return inconsistent state: a stale `pending` nonce, or an "unknown block" error for a block another node just returned. The backend absorbs short glitches: viem retries HTTP 429/5xx and rate limit errors, contract reads and simulations are retried up to 3 times unless the contract reverted, a send rejected with "nonce too low" is retried with a fresh nonce, and the indexer reruns a failed range after 60 seconds without losing progress. None of this makes an inconsistent endpoint reliable.
 
 Every variable is described in `.env.example`. The Sepolia contract addresses and the deployment block come from [`deployments/sepolia/addresses.json`](https://github.com/Szooot/consent-ledger/blob/main/deployments/sepolia/addresses.json) in the contracts repository.
+
+## Deploying to a VM
+
+The production setup is one Linux VM running `docker-compose.prod.yml`. The frontend is hosted separately on Vercel. The compose file runs four services:
+
+| Service | Role |
+|---|---|
+| `database` | Postgres 18 with data in the `postgres_data` volume, reachable only inside the compose network |
+| `migrate` | Runs `prisma migrate deploy` once and exits; the backend starts only after it succeeds |
+| `backend` | The app from the `Dockerfile`, as the unprivileged `node` user, reachable only through Caddy |
+| `caddy` | Reverse proxy on ports 80 and 443 that gets and renews a Let's Encrypt certificate for `API_DOMAIN` |
+
+The `Dockerfile` has three stages: `build` installs all dependencies, generates the Kysely types and compiles; `prod-deps` installs production dependencies only; `runtime` copies `dist` and those dependencies and runs `node dist/main.js` (what `npm run start:prod` runs, without npm in between, so the app receives `SIGTERM` directly and shuts down cleanly). `migrate` reuses the `build` stage, since the Prisma CLI is a dev dependency.
+
+**1. Create the VM.** On Azure for Students, create an Ubuntu 24.04 LTS VM. B2s (4 GB RAM) is recommended; B1s (1 GB) runs the app but can run out of memory while building the image, so add swap first (`sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile`). In the network security group, allow inbound 80 and 443 from anywhere and 22 only from your IP; never open 3000 or 5432. Under the public IP's configuration, set a DNS name label: the VM gets `<label>.<region>.cloudapp.azure.com`, which is the `API_DOMAIN`.
+
+**2. Install Docker.**
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER   # log out and back in
+```
+
+**3. Configure.**
+
+```bash
+git clone https://github.com/Szooot/consent-ledger-backend.git
+cd consent-ledger-backend
+cp .env.production.example .env.production
+chmod 600 .env.production
+```
+
+Fill in `.env.production`. The values that differ from local development:
+
+- `API_DOMAIN`: the VM's DNS name.
+- `AUTH_DOMAIN`: the Vercel host without scheme, e.g. `consent-ledger.vercel.app`. It must match the host the frontend runs on, or every SIWE login fails. Vercel preview deployments have their own hosts, so sign-in works only on the production domain.
+- `CORS_ORIGINS`: the Vercel origin with scheme, e.g. `https://consent-ledger.vercel.app`.
+- `POSTGRES_PASSWORD`: a random hex string (`openssl rand -hex 24`). `DATABASE_URL` is built from it in the compose file.
+- `CONSENT_LEDGER_RPC_URL`: a dedicated endpoint, see above.
+- `JWT_SECRET`, `MASTER_KEY`, `RELAYER_PRIVATE_KEY`, `LOGGER_PRIVATE_KEY`: new secrets for production. Keep a copy of `MASTER_KEY` outside the VM: without it no stored dataset key can be decrypted.
+
+**4. Start.**
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+docker compose --env-file .env.production -f docker-compose.prod.yml logs -f backend
+```
+
+The API is then served at `https://<API_DOMAIN>`, with Swagger UI at `/docs`. On first start the indexer reads all events from `CONSENT_LEDGER_ORIGIN_BLOCK`, and `GET /status/indexer` shows its progress. In the Vercel project, point the frontend's API URL at `https://<API_DOMAIN>`.
+
+**Updating.** `git pull`, then run the same `up -d --build` command: it rebuilds the image, applies new migrations and restarts the backend.
+
+**Backups.** The database is a read copy of the chain except for `dataset_key`, `access_request`, `consent_purpose`, `company` and `auth_nonce`, which exist only here. Back them up with:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml exec -T database pg_dump -U postgres postgres | gzip > backup-$(date +%F).sql.gz
+```

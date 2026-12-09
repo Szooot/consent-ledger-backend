@@ -1,0 +1,13 @@
+.env
+.env.*
+.git
+.claude
+node_modules
+dist
+coverage
+test
+src/db/auto-generated
+*.tsbuildinfo
+*.log
+docker-compose*.yml
+Caddyfile
