@@ -121,4 +121,6 @@ npm run start:dev
 
 API docs (Swagger UI) are served at `http://localhost:3000/docs`, and the OpenAPI document at `/docs-json`.
 
+`CONSENT_LEDGER_RPC_URL` must be a dedicated endpoint (Alchemy, Infura or similar). Public load-balanced endpoints such as publicnode route consecutive calls to different nodes, which return inconsistent state: a stale `pending` nonce, or an "unknown block" error for a block another node just returned. The backend absorbs short glitches: viem retries HTTP 429/5xx and rate limit errors, contract reads and simulations are retried up to 3 times unless the contract reverted, a send rejected with "nonce too low" is retried with a fresh nonce, and the indexer reruns a failed range after 60 seconds without losing progress. None of this makes an inconsistent endpoint reliable.
+
 Every variable is described in `.env.example`. The Sepolia contract addresses and the deployment block come from [`deployments/sepolia/addresses.json`](https://github.com/Szooot/consent-ledger/blob/main/deployments/sepolia/addresses.json) in the contracts repository.

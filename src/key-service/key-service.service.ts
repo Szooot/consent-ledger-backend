@@ -31,6 +31,7 @@ import {
   type ConsentLedgerPublicClient,
   NODE_CLIENT,
 } from '../indexer/index.js';
+import { retryOnStaleNonce, retryRpcRead } from '../utils/rpc-retry.js';
 import { enqueueForWallet } from '../utils/wallet-queue.js';
 import {
   KEY_SERVICE_CONFIG,
@@ -157,15 +158,17 @@ export class KeyService implements OnApplicationBootstrap {
   ): Promise<Hex> {
     let hash: Hex;
     try {
-      const { request } = await this.publicClient.simulateContract({
-        account: this.loggerClient.account,
-        address: this.usageLogAddress(),
-        abi: UsageLogABI,
-        functionName: 'logUsage',
-        args: [args.datasetId, args.grantee, args.purpose, args.evidenceHash],
-      });
+      const { request } = await retryRpcRead(() =>
+        this.publicClient.simulateContract({
+          account: this.loggerClient.account,
+          address: this.usageLogAddress(),
+          abi: UsageLogABI,
+          functionName: 'logUsage',
+          args: [args.datasetId, args.grantee, args.purpose, args.evidenceHash],
+        }),
+      );
       hash = await enqueueForWallet(this.loggerClient.account.address, () =>
-        this.loggerClient.writeContract(request),
+        retryOnStaleNonce(() => this.loggerClient.writeContract(request)),
       );
     } catch (error) {
       await this.markFailed(requestId);
@@ -235,12 +238,14 @@ export class KeyService implements OnApplicationBootstrap {
 
   private async readDataset(datasetId: bigint) {
     try {
-      return await this.publicClient.readContract({
-        address: this.datasetRegistryAddress(),
-        abi: DatasetRegistryABI,
-        functionName: 'getDataset',
-        args: [datasetId],
-      });
+      return await retryRpcRead(() =>
+        this.publicClient.readContract({
+          address: this.datasetRegistryAddress(),
+          abi: DatasetRegistryABI,
+          functionName: 'getDataset',
+          args: [datasetId],
+        }),
+      );
     } catch (error) {
       if (getRevertName(error) === 'DatasetNotFound') {
         throw new NotFoundException('Dataset not found');
@@ -251,7 +256,7 @@ export class KeyService implements OnApplicationBootstrap {
 
   private async call<T>(read: () => Promise<T>): Promise<T> {
     try {
-      return await read();
+      return await retryRpcRead(read);
     } catch (error) {
       throw this.toHttpException(error, 'Failed to read the contract');
     }
@@ -286,12 +291,14 @@ export class KeyService implements OnApplicationBootstrap {
     const address = this.loggerClient.account.address;
 
     try {
-      const hasRole = await this.publicClient.readContract({
-        address: this.usageLogAddress(),
-        abi: UsageLogABI,
-        functionName: 'hasRole',
-        args: [LOGGER_ROLE, address],
-      });
+      const hasRole = await retryRpcRead(() =>
+        this.publicClient.readContract({
+          address: this.usageLogAddress(),
+          abi: UsageLogABI,
+          functionName: 'hasRole',
+          args: [LOGGER_ROLE, address],
+        }),
+      );
 
       if (hasRole) {
         this.logger.log(`Logging usages from ${address}`);

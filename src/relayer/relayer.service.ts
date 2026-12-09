@@ -24,6 +24,7 @@ import {
   type ConsentLedgerPublicClient,
   NODE_CLIENT,
 } from '../indexer/index.js';
+import { retryOnStaleNonce, retryRpcRead } from '../utils/rpc-retry.js';
 import { enqueueForWallet } from '../utils/wallet-queue.js';
 import {
   RECEIPT_TIMEOUT_MS,
@@ -197,7 +198,7 @@ export class RelayerService implements OnModuleInit {
 
   private async simulate<T>(simulation: () => Promise<T>): Promise<T> {
     try {
-      return await simulation();
+      return await retryRpcRead(simulation);
     } catch (error) {
       throw toHttpException(error, 'Simulation failed');
     }
@@ -208,7 +209,9 @@ export class RelayerService implements OnModuleInit {
   ): Promise<TransactionReceipt> {
     let hash: Hex;
     try {
-      hash = await enqueueForWallet(this.walletClient.account.address, send);
+      hash = await enqueueForWallet(this.walletClient.account.address, () =>
+        retryOnStaleNonce(send),
+      );
     } catch (error) {
       throw toHttpException(error, 'Failed to send the transaction');
     }
