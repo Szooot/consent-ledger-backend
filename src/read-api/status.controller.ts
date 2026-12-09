@@ -9,13 +9,13 @@ export class StatusController {
 
   @Get('indexer')
   @ApiOperation({
-    summary: 'Last indexed block of each indexer runner',
+    summary: 'Indexing progress and lag behind the chain head',
     description:
-      'The read endpoints lag behind the chain by the time to finality (about 13 minutes on Ethereum).',
+      'The indexer reads only finalized blocks, so the read endpoints lag behind the chain by the time to finality (about 15 minutes on Ethereum). `blocksBehind` and `secondsBehind` compare the last indexed block of each runner with the latest block. `chain` is null when the RPC endpoint cannot be reached.',
   })
   @ApiOkResponse({
     description:
-      '`{ chainId, runners: [{ runner, version, lastIndexedBlock, lastRunAt }] }`',
+      '`{ chainId, chain: { latestBlock, latestBlockAt, finalizedBlock, finalizedBlockAt }, runners: [{ runner, version, lastIndexedBlock, lastRunAt, blocksBehind, secondsBehind }] }`',
   })
   indexer() {
     return this.statusService.indexer();

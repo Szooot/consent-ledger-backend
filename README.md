@@ -104,9 +104,9 @@ Public `GET` endpoints serve the indexer's tables to the frontend. They need no 
 | `GET /consents` | `datasetId`, `owner`, `grantee`, `purpose`, `status` | consents with the readable `purposeText` and the grantee's `company` |
 | `GET /consents/:consentId` | | the consent with its grant/revoke `history` and `usagesCount` |
 | `GET /usages` | `datasetId`, `owner`, `grantee`, `consentId` | recorded uses, newest first |
-| `GET /status/indexer` | | the last indexed block of each runner |
+| `GET /status/indexer` | | the latest and finalized blocks, and the last indexed block and lag of each runner |
 
-A consent's `status` (`Valid`, `Expired`, `Revoked`, `DatasetDeleted`) is computed at read time, and `expiresAt: null` means it never expires. The tables follow the chain only up to the finalized block, so a fresh transaction shows up after roughly 13 minutes; `GET /status/indexer` shows how far indexing has got.
+A consent's `status` (`Valid`, `Expired`, `Revoked`, `DatasetDeleted`) is computed at read time, and `expiresAt: null` means it never expires. The tables follow the chain only up to the finalized block, so a fresh transaction shows up in the read API about 15 minutes later (two epochs to finality, plus up to a minute until the next indexer run). The relayer response already carries the `txHash`, so the frontend can show the transaction as pending until then. `GET /status/indexer` shows the lag: the latest and finalized blocks, and for each runner its last indexed block with `blocksBehind` and `secondsBehind` relative to the latest block.
 
 ## Running locally
 

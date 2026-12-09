@@ -86,4 +86,19 @@ export interface RunnerStatusResponse {
   version: number;
   lastIndexedBlock: string;
   lastRunAt: Date;
+  blocksBehind: string | null;
+  secondsBehind: number | null;
+}
+
+export interface ChainHeadResponse {
+  latestBlock: string;
+  latestBlockAt: Date;
+  finalizedBlock: string;
+  finalizedBlockAt: Date;
+}
+
+export interface IndexerStatusResponse {
+  chainId: number;
+  chain: ChainHeadResponse | null;
+  runners: RunnerStatusResponse[];
 }

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { DbModule } from '../db/db.module.js';
+import { ConsentLedgerIndexerModule } from '../indexer/index.js';
 import { ConsentsController } from './consents.controller.js';
 import { ConsentsService } from './consents.service.js';
 import { DatasetsController } from './datasets.controller.js';
@@ -11,7 +12,7 @@ import { UsagesController } from './usages.controller.js';
 import { UsagesService } from './usages.service.js';
 
 @Module({
-  imports: [ConfigModule, DbModule],
+  imports: [ConfigModule, ConsentLedgerIndexerModule, DbModule],
   controllers: [
     DatasetsController,
     ConsentsController,
